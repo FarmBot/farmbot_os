@@ -36,6 +36,9 @@ return function(input)
     if not tool then
         toast("Tool slot must have a tool", "error")
         return
+    elseif not tool.utm_mountable then
+        toast("Tool must be UTM mountable", "error")
+        return
     end
 
     -- Job progress tracking

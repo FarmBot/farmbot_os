@@ -12,6 +12,7 @@
  * Add `offset.x|y|z` and `variance.x|y|z` to `move` Lua helper args.
  * Fix `step_runner`, `assertion`, and `list_meta_status` bugs.
  * Add `get_peripheral` and `get_sensor` Lua helpers.
+ * Update `water` and `mount_tool` Lua helpers to use new features.
 
 # 15.5.2
 

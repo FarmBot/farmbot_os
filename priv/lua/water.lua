@@ -39,16 +39,20 @@ return function(plant, params)
             return
         end
     end
-    local nozzle_offset_x = tool.effector_offset_x or 0
-    local nozzle_offset_y = tool.effector_offset_y or 0
 
     -- Move to the plant
     set_job(job_name, { status = "Moving" })
-    move{
-        x = plant.x - nozzle_offset_x,
-        y = plant.y - nozzle_offset_y,
-        z = safe_z()
+    local position = resolve_tool_move{
+        id = tool.id,
+        x = plant.x,
+        y = plant.y
     }
+    position.z = safe_z()
+    if not verify_in_bounds(position) then
+        fail()
+        return
+    end
+    move(position)
 
     -- Water the plant
     set_job(job_name, { status = "Watering", percent = 50 })

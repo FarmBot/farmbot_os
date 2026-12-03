@@ -1,4 +1,6 @@
 local water = require("water")
+local resolve_tool_move = require("resolve_tool_move")
+local verify_in_bounds = require("verify_in_bounds")
 
 _G.os.time = spy.new(function() return 100 end)
 _G.to_unix = spy.new(function() return 100 - 10 * 86400 end)
@@ -15,7 +17,12 @@ _G.complete_job = spy.new(function() end)
 
 describe("water()", function()
   before_each(function()
-    _G.get_tool = spy.new(function() return {} end)
+    _G.get_tool = spy.new(function() return { id = 1 } end)
+    _G.get_slot_for_tool = spy.new(function() end)
+    _G.resolve_tool_move = spy.new(resolve_tool_move)
+    _G.verify_in_bounds = spy.new(function() return true end)
+    _G.fail = spy.new(function() end)
+    _G.safe_z = spy.new(function() return 0 end)
     _G.toast:clear()
     _G.get_curve:clear()
     _G.send_message:clear()
@@ -91,7 +98,7 @@ describe("water()", function()
   }) do
     it("applies nozzle offsets " .. test.offset_x .. ", " .. test.offset_y, function()
       _G.get_tool = spy.new(function()
-        return { effector_offset_x = test.offset_x, effector_offset_y = test.offset_y }
+        return { id = 1, effector_offset_x = test.offset_x, effector_offset_y = test.offset_y }
       end)
       local plant = { name = "Plant", age = 10, water_curve_id = 1, x = 1, y = 2 }
       water(plant, test.params)
@@ -106,6 +113,59 @@ describe("water()", function()
       assert.spy(complete_job).was.called_with("Watering Plant")
     end)
   end
+
+  for stage = 0, 3 do
+    it("applies mount offsets at stage " .. stage .. " while preserving safe Z", function()
+      _G.get_tool = spy.new(function()
+        return { id = 7, effector_offset_x = 1, effector_offset_y = 2, effector_offset_z = 20 }
+      end)
+      _G.get_slot_for_tool = spy.new(function()
+        return { mount_stage = stage, mount_offset_x = 10, mount_offset_y = 20, mount_offset_z = 30 }
+      end)
+      _G.safe_z = spy.new(function() return -10 end)
+      local plant = { name = "Plant", age = 10, water_curve_id = 1, x = 100, y = 200 }
+      local expected = { x = 99, y = 198, z = -10 }
+      if stage >= 1 then
+        expected.x = expected.x - 10
+      end
+      if stage >= 2 then
+        expected.y = expected.y - 20
+      end
+
+      water(plant)
+
+      assert.spy(_G.resolve_tool_move).was.called_with({ id = 7, x = 100, y = 200 })
+      assert.spy(get_slot_for_tool).was.called_with({ id = 7 })
+      assert.spy(_G.verify_in_bounds).was.called_with(expected)
+      assert.spy(move).was.called_with(expected)
+      assert.spy(fail).was_not_called()
+      assert.spy(dispense).was.called_with(100, nil)
+      assert.spy(complete_job).was.called_with("Watering Plant")
+    end)
+  end
+
+  it("stops before moving or watering when resolved coordinates are out of bounds", function()
+    _G.get_tool = spy.new(function()
+      return { id = 1, effector_offset_x = 20 }
+    end)
+    _G.verify_in_bounds = spy.new(verify_in_bounds)
+    _G.garden_size = spy.new(function() return { x = 1000, y = 1000, z = 1000 } end)
+    _G.get_firmware_config = spy.new(function()
+      return { movement_home_up_z = 1, movement_stop_at_home_x = 1 }
+    end)
+    local plant = { name = "Plant", age = 10, water_curve_id = 1, x = 10, y = 20 }
+
+    water(plant)
+
+    assert.spy(_G.verify_in_bounds).was.called_with({ x = -10, y = 20, z = 0 })
+    assert.spy(toast).was.called(1)
+    assert.spy(fail).was.called(1)
+    assert.spy(set_job).was.called(1)
+    assert.spy(move).was_not_called()
+    assert.spy(send_message).was_not_called()
+    assert.spy(dispense).was_not_called()
+    assert.spy(complete_job).was_not_called()
+  end)
 
   for _, test in ipairs({
     { params = {}, query = { type = "watering_nozzle" }, message = "Watering nozzle not found" },

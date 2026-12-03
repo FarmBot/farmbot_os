@@ -116,10 +116,36 @@ describe("mount_tool()", function()
     assert.spy(toast).was.called_with("Tool slot must have a tool", "error")
   end)
 
+  for _, tool in ipairs({
+    { name = "My Tool", utm_mountable = false },
+    { name = "My Tool" },
+  }) do
+    it("doesn't mount tool when utm_mountable is " .. tostring(tool.utm_mountable), function()
+      _G.read_pin = spy.new(function() return 1 end)
+      _G.get_device = spy.new(function() end)
+      _G.get_tool = spy.new(function() return tool end)
+      local slot = {
+        pointer_type = "ToolSlot",
+        pullout_direction = 1,
+        tool_id = 1,
+      }
+
+      mount_tool(slot)
+
+      assert.spy(toast).was.called(1)
+      assert.spy(toast).was.called_with("Tool must be UTM mountable", "error")
+      assert.spy(set_job_progress).was_not_called()
+      assert.spy(safe_z).was_not_called()
+      assert.spy(move).was_not_called()
+      assert.spy(move_absolute).was_not_called()
+      assert.spy(update_device).was_not_called()
+    end)
+  end
+
   it("fails", function()
     _G.read_pin = spy.new(function() return 1 end)
     _G.get_device = spy.new(function() end)
-    _G.get_tool = spy.new(function() return { name = "My Tool" } end)
+    _G.get_tool = spy.new(function() return { name = "My Tool", utm_mountable = true } end)
     local slot = {
       pointer_type = "ToolSlot",
       pullout_direction = 1,
@@ -162,7 +188,7 @@ describe("mount_tool()", function()
         z = 0,
       }
     end)
-    _G.get_tool = spy.new(function() return { id = 1, name = "My Tool" } end)
+    _G.get_tool = spy.new(function() return { id = 1, name = "My Tool", utm_mountable = true } end)
 
     mount_tool("My Tool")
 
@@ -193,7 +219,7 @@ describe("mount_tool()", function()
         z = 0,
       }
     end)
-    _G.get_tool = spy.new(function() return { id = 1, name = "My Tool" } end)
+    _G.get_tool = spy.new(function() return { id = 1, name = "My Tool", utm_mountable = true } end)
 
     mount_tool("My Tool")
 
@@ -231,7 +257,7 @@ describe("mount_tool()", function()
         return 0
       end)
       _G.get_device = spy.new(function() end)
-      _G.get_tool = spy.new(function() return { name = "My Tool" } end)
+      _G.get_tool = spy.new(function() return { name = "My Tool", utm_mountable = true } end)
       local slot = {
         pointer_type = "ToolSlot",
         pullout_direction = i,
