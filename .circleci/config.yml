@@ -69,10 +69,27 @@ steps_to_build_cached_firmware: &steps_to_build_cached_firmware
     - <<: *install_hex_archives
     - <<: *install_libnl
     - run:
+        name: Check BusyBox connectivity
+        command: |
+          curl -4 -fIL --connect-timeout 15 --max-time 30 \
+            https://www.busybox.net/downloads/busybox-1.31.1.tar.bz2 || true
+
+          curl -6 -fIL --connect-timeout 15 --max-time 30 \
+            https://www.busybox.net/downloads/busybox-1.31.1.tar.bz2 || true
+    - run:
         name: Build Farmbot OS Firmware
         working_directory: /nerves/build
         command: |
           mix deps.get
+          (
+            set -e
+            cd "deps/${MIX_TARGET}/busybox"
+            curl -fL --retry 3 --connect-timeout 15 --max-time 120 \
+              -o busybox-1.31.1.tar.bz2.download \
+              https://sources.buildroot.net/busybox/busybox-1.31.1.tar.bz2
+            mv busybox-1.31.1.tar.bz2.download busybox-1.31.1.tar.bz2
+            sha256sum -c busybox.hash
+          )
           mix compile --force
           mix firmware
     - run:
@@ -106,10 +123,27 @@ steps_to_build_fresh_firmware: &steps_to_build_fresh_firmware
     - <<: *install_hex_archives
     - <<: *install_libnl
     - run:
+        name: Check BusyBox connectivity
+        command: |
+          curl -4 -fIL --connect-timeout 15 --max-time 30 \
+            https://www.busybox.net/downloads/busybox-1.31.1.tar.bz2 || true
+
+          curl -6 -fIL --connect-timeout 15 --max-time 30 \
+            https://www.busybox.net/downloads/busybox-1.31.1.tar.bz2 || true
+    - run:
         name: Build Farmbot OS Firmware
         working_directory: /nerves/build
         command: |
           mix deps.get
+          (
+            set -e
+            cd "deps/${MIX_TARGET}/busybox"
+            curl -fL --retry 3 --connect-timeout 15 --max-time 120 \
+              -o busybox-1.31.1.tar.bz2.download \
+              https://sources.buildroot.net/busybox/busybox-1.31.1.tar.bz2
+            mv busybox-1.31.1.tar.bz2.download busybox-1.31.1.tar.bz2
+            sha256sum -c busybox.hash
+          )
           mix compile --force
           mix firmware
     - run:
