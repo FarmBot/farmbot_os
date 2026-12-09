@@ -170,7 +170,10 @@ defmodule FarmbotOS.Firmware.InboundSideEffects do
   end
 
   defp reduce({:emergency_lock, _}, state) do
-    :ok = BotState.set_firmware_locked()
+    unless UARTCoreSupport.locked?() do
+      :ok = BotState.set_firmware_locked()
+    end
+
     state
   end
 
