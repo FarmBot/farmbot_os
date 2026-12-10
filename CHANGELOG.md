@@ -13,6 +13,7 @@
  * Fix `step_runner`, `assertion`, and `list_meta_status` bugs.
  * Add `get_peripheral` and `get_sensor` Lua helpers.
  * Update `dismount_tool`, `dispense`, `get_curve`, `get_seed_tray_cell`, `mount_tool`, `verify_tool`, `water`, and `get_tool` Lua helpers to use new features.
+ * Only update `locked_at` upon `locked` status change.
 
 # 15.5.2
 
