@@ -4,7 +4,19 @@ defmodule FarmbotOS.Lua.DataManipulation do
   """
 
   alias FarmbotOS.{Asset, JSON}
-  alias FarmbotOS.Asset.{Repo, Tool, Device, FbosConfig, FirmwareConfig}
+
+  alias FarmbotOS.Asset.{
+    Repo,
+    Peripheral,
+    Sensor,
+    Tool,
+    Point,
+    Curve,
+    Device,
+    FbosConfig,
+    FirmwareConfig
+  }
+
   alias FarmbotOS.Lua.Util
   alias FarmbotOS.Lua
   alias FarmbotOS.SysCalls.ResourceUpdate
@@ -184,6 +196,7 @@ defmodule FarmbotOS.Lua.DataManipulation do
 
     tool_id = Map.get(map, "id")
     tool_name = Map.get(map, "name")
+    tool_type = Map.get(map, "type")
     tool_params = %{}
 
     tool_params =
@@ -200,6 +213,13 @@ defmodule FarmbotOS.Lua.DataManipulation do
         tool_params
       end
 
+    tool_params =
+      if tool_type do
+        Map.put(tool_params, :type, tool_type)
+      else
+        tool_params
+      end
+
     tool = Asset.get_tool(tool_params)
 
     tool_result =
@@ -207,6 +227,11 @@ defmodule FarmbotOS.Lua.DataManipulation do
         %{
           id: tool.id,
           name: tool.name,
+          type: tool.type,
+          utm_mountable: tool.utm_mountable,
+          effector_offset_x: tool.effector_offset_x,
+          effector_offset_y: tool.effector_offset_y,
+          effector_offset_z: tool.effector_offset_z,
           seeder_tip_z_offset: tool.seeder_tip_z_offset,
           flow_rate_ml_per_s: tool.flow_rate_ml_per_s
         }
@@ -215,6 +240,50 @@ defmodule FarmbotOS.Lua.DataManipulation do
       end
 
     {[tool_result], lua}
+  end
+
+  def get_slot_for_tool([params], lua) do
+    map = Util.lua_to_elixir(params)
+
+    tool_id = Map.get(map, "id")
+    tool_name = Map.get(map, "name")
+    tool_type = Map.get(map, "type")
+    tool_params = %{}
+
+    tool_params =
+      if tool_id do
+        Map.put(tool_params, :id, tool_id)
+      else
+        tool_params
+      end
+
+    tool_params =
+      if tool_name do
+        Map.put(tool_params, :name, tool_name)
+      else
+        tool_params
+      end
+
+    tool_params =
+      if tool_type do
+        Map.put(tool_params, :type, tool_type)
+      else
+        tool_params
+      end
+
+    tool_slot_result =
+      with %{id: tool_id} <- Asset.get_tool(tool_params),
+           %Point{} = slot <- Asset.get_tool_slot(tool_id) do
+        slot
+        |> Point.render()
+        |> format_field_as_iso8601(:created_at)
+        |> format_field_as_iso8601(:updated_at)
+        |> format_field_as_iso8601(:planted_at)
+      else
+        _ -> nil
+      end
+
+    {[tool_slot_result], lua}
   end
 
   defp drop_fields(point) do
@@ -226,6 +295,10 @@ defmodule FarmbotOS.Lua.DataManipulation do
       :local_meta,
       :discarded_at,
       :gantry_mounted,
+      :mount_stage,
+      :mount_offset_x,
+      :mount_offset_y,
+      :mount_offset_z,
       :pullout_direction,
       :monitor
     ])
@@ -312,6 +385,94 @@ defmodule FarmbotOS.Lua.DataManipulation do
       |> Enum.map(&drop_fields/1)
 
     {[plants], lua}
+  end
+
+  def get_peripheral([params], lua) do
+    map = Util.lua_to_elixir(params)
+    map = Map.put_new(map, "label", Map.get(map, "name"))
+
+    peripheral_params =
+      Enum.reduce([:id, :pin, :mode, :label, :type], %{}, fn field, acc ->
+        value = Map.get(map, Atom.to_string(field))
+
+        if is_nil(value) do
+          acc
+        else
+          Map.put(acc, field, value)
+        end
+      end)
+
+    peripheral = Asset.get_peripheral(peripheral_params)
+
+    result =
+      if peripheral do
+        peripheral
+        |> Peripheral.render()
+        |> Map.put(:name, peripheral.label)
+      else
+        FarmbotOS.Logger.error(
+          1,
+          "get_peripheral(): No matching peripheral found.",
+          channels: ["toast"]
+        )
+
+        nil
+      end
+
+    {[result], lua}
+  rescue
+    Ecto.MultipleResultsError ->
+      FarmbotOS.Logger.error(
+        1,
+        "get_peripheral(): Multiple matches found. Use more specific filters.",
+        channels: ["toast"]
+      )
+
+      {[nil], lua}
+  end
+
+  def get_sensor([params], lua) do
+    map = Util.lua_to_elixir(params)
+    map = Map.put_new(map, "label", Map.get(map, "name"))
+
+    sensor_params =
+      Enum.reduce([:id, :pin, :mode, :label, :type], %{}, fn field, acc ->
+        value = Map.get(map, Atom.to_string(field))
+
+        if is_nil(value) do
+          acc
+        else
+          Map.put(acc, field, value)
+        end
+      end)
+
+    sensor = Repo.get_by(Sensor, sensor_params)
+
+    result =
+      if sensor do
+        sensor
+        |> Sensor.render()
+        |> Map.put(:name, sensor.label)
+      else
+        FarmbotOS.Logger.error(
+          1,
+          "get_sensor(): No matching sensor found.",
+          channels: ["toast"]
+        )
+
+        nil
+      end
+
+    {[result], lua}
+  rescue
+    Ecto.MultipleResultsError ->
+      FarmbotOS.Logger.error(
+        1,
+        "get_sensor(): Multiple matches found. Use more specific filters.",
+        channels: ["toast"]
+      )
+
+      {[nil], lua}
   end
 
   def get_generic_points([], lua) do
@@ -549,12 +710,39 @@ defmodule FarmbotOS.Lua.DataManipulation do
     end
   end
 
+  def get_raw_curve([params], lua) do
+    map = Util.lua_to_elixir(params)
+
+    curve_result =
+      with curve_id when not is_nil(curve_id) <- Map.get(map, "id"),
+           %Curve{} = curve <- Asset.get_curve(id: curve_id) do
+        curve
+        |> Curve.render()
+        |> Util.map_to_table()
+      else
+        _ -> nil
+      end
+
+    {[curve_result], lua}
+  end
+
   def photo_grid(args, lua), do: lua_extension(args, lua, "photo_grid")
   def api(args, lua), do: lua_extension(args, lua, "api")
   def rpc(args, lua), do: lua_extension(args, lua, "rpc")
   def sequence(args, lua), do: lua_extension(args, lua, "sequence")
+
+  def resolve_tool_move(args, lua),
+    do: lua_extension(args, lua, "resolve_tool_move")
+
+  def verify_in_bounds(args, lua),
+    do: lua_extension(args, lua, "verify_in_bounds")
+
   def verify_tool(args, lua), do: lua_extension(args, lua, "verify_tool")
   def get_curve(args, lua), do: lua_extension(args, lua, "get_curve")
+
+  def get_mounted_tool(args, lua),
+    do: lua_extension(args, lua, "get_mounted_tool")
+
   def dispense(args, lua), do: lua_extension(args, lua, "dispense")
   def water(args, lua), do: lua_extension(args, lua, "water")
   def grid(args, lua), do: lua_extension(args, lua, "grid")

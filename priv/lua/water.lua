@@ -23,9 +23,36 @@ return function(plant, params)
         return
     end
 
+    -- Get watering nozzle
+    local tool_name = params and params.tool_name
+    local tool
+    if tool_name then
+        tool = get_tool{name = tool_name}
+        if not tool then
+            toast('Tool "' .. tool_name .. '" not found', 'warn')
+            return
+        end
+    else
+        tool = get_tool{type = "watering_nozzle"}
+        if not tool then
+            toast('Watering nozzle not found', 'warn')
+            return
+        end
+    end
+
     -- Move to the plant
     set_job(job_name, { status = "Moving" })
-    move{ x = plant.x, y = plant.y, z = safe_z() }
+    local position = resolve_tool_move{
+        id = tool.id,
+        x = plant.x,
+        y = plant.y
+    }
+    position.z = safe_z()
+    if not verify_in_bounds(position) then
+        fail()
+        return
+    end
+    move(position)
 
     -- Water the plant
     set_job(job_name, { status = "Watering", percent = 50 })

@@ -1,5 +1,20 @@
 # Changelog
 
+# 15.5.3
+
+ * Add Genesis v1.9 firmware.
+ * Add `tool.effector_offset_x|y|z`, `tool.type`, `tool.utm_mountable`, `peripheral.type`, `sensor.type`, `point.mount_stage`, and `point.mount_offset_x|y|z`.
+ * Add `get_raw_curve` and `get_slot_for_tool` Lua helpers and use them instead of API fetches.
+ * Add `get_mounted_tool` Lua helper.
+ * Add optional `id`, `name`, `type` params to `verify_tool` Lua helper.
+ * Add `verify_in_bounds` Lua helper.
+ * Add `resolve_tool_move` and `move_with_tool` Lua helpers.
+ * Add `offset.x|y|z` and `variance.x|y|z` to `move` Lua helper args.
+ * Fix `step_runner`, `assertion`, and `list_meta_status` bugs.
+ * Add `get_peripheral` and `get_sensor` Lua helpers.
+ * Update `dismount_tool`, `dispense`, `get_curve`, `get_seed_tray_cell`, `mount_tool`, `verify_tool`, `water`, and `get_tool` Lua helpers to use new features.
+ * Only update `locked_at` upon `locked` status change.
+
 # 15.5.2
 
  * Support nested lists in `map_to_table/1` and stringify `%DateTime{}` values inside lists.

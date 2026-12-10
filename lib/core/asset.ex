@@ -7,6 +7,7 @@ defmodule FarmbotOS.Asset do
 
   alias FarmbotOS.Asset.{
     CriteriaRetriever,
+    Curve,
     Device,
     FarmEvent,
     FarmwareEnv,
@@ -242,6 +243,15 @@ defmodule FarmbotOS.Asset do
 
   def get_point(params) do
     Repo.get_by(Point, params)
+  end
+
+  def get_tool_slot(tool_id) do
+    from(p in Point,
+      where:
+        p.tool_id == ^tool_id and p.pointer_type == "ToolSlot" and
+          is_nil(p.discarded_at)
+    )
+    |> Repo.one()
   end
 
   def update_point(point, params) do
@@ -719,6 +729,14 @@ defmodule FarmbotOS.Asset do
   end
 
   ## End SensorReading
+
+  ## Begin Curve
+
+  def get_curve(args) do
+    Repo.get_by(Curve, args)
+  end
+
+  ## End Curve
 
   ## Begin Tool
 

@@ -138,6 +138,10 @@ defmodule Helpers do
       tool_id: nil,
       discarded_at: nil,
       gantry_mounted: false,
+      mount_stage: 0,
+      mount_offset_x: 0.0,
+      mount_offset_y: 0.0,
+      mount_offset_z: 0.0,
       x: 0.0,
       y: 0.0,
       z: 0.0
@@ -240,7 +244,12 @@ defmodule Farmbot.TestSupport.AssetFixtures do
   end
 
   def regimen(params \\ %{}) do
-    default = %{id: :rand.uniform(10000), monitor: false, regimen_items: []}
+    # Keep generated IDs separate from explicit positive IDs used by tests.
+    default = %{
+      id: -System.unique_integer([:positive, :monotonic]),
+      monitor: false,
+      regimen_items: []
+    }
 
     Regimen
     |> struct()

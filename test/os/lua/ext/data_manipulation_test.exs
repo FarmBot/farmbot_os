@@ -364,6 +364,54 @@ defmodule FarmbotOS.Lua.DataManipulationTest do
     assert {:ok, [true]} == lua("get_firmware_config/1", lua_code)
   end
 
+  test "get_mounted_tool() returns the mounted tool" do
+    expect(FarmbotOS.Asset, :device, 1, fn ->
+      %FarmbotOS.Asset.Device{mounted_tool_id: 123}
+    end)
+
+    expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
+      assert params == %{id: 123}
+
+      %FarmbotOS.Asset.Tool{
+        id: 123,
+        name: "Seeder",
+        type: "seeder",
+        effector_offset_z: 30
+      }
+    end)
+
+    code = """
+    local tool = get_mounted_tool()
+    return tool.id, tool.name, tool.type, tool.effector_offset_z
+    """
+
+    assert {:ok, [123, "Seeder", "seeder", 30]} == lua(code, code)
+  end
+
+  test "get_mounted_tool() does not fetch a tool when none is mounted" do
+    expect(FarmbotOS.Asset, :device, 1, fn ->
+      %FarmbotOS.Asset.Device{mounted_tool_id: nil}
+    end)
+
+    reject(FarmbotOS.Asset, :get_tool, 1)
+    code = "return get_mounted_tool()"
+    assert {:ok, [nil]} == lua(code, code)
+  end
+
+  test "get_mounted_tool() returns nil for a missing tool" do
+    expect(FarmbotOS.Asset, :device, 1, fn ->
+      %FarmbotOS.Asset.Device{mounted_tool_id: 123}
+    end)
+
+    expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
+      assert params == %{id: 123}
+      nil
+    end)
+
+    code = "return get_mounted_tool()"
+    assert {:ok, [nil]} == lua(code, code)
+  end
+
   test "get_tool() by id" do
     expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
       assert params == %{:id => 1}
@@ -371,6 +419,11 @@ defmodule FarmbotOS.Lua.DataManipulationTest do
       %{
         :id => 1,
         :name => "tool",
+        :type => "seeder",
+        :utm_mountable => true,
+        :effector_offset_x => 10,
+        :effector_offset_y => 20,
+        :effector_offset_z => 30,
         :flow_rate_ml_per_s => 0,
         :seeder_tip_z_offset => 100
       }
@@ -379,10 +432,15 @@ defmodule FarmbotOS.Lua.DataManipulationTest do
     lua_code = "return get_tool({id = 1})"
 
     expected = [
+      {"effector_offset_x", 10},
+      {"effector_offset_y", 20},
+      {"effector_offset_z", 30},
       {"flow_rate_ml_per_s", 0},
       {"id", 1},
       {"name", "tool"},
-      {"seeder_tip_z_offset", 100}
+      {"seeder_tip_z_offset", 100},
+      {"type", "seeder"},
+      {"utm_mountable", true}
     ]
 
     assert {:ok, [expected]} == lua(lua_code, lua_code)
@@ -395,6 +453,11 @@ defmodule FarmbotOS.Lua.DataManipulationTest do
       %{
         :id => 1,
         :name => "tool",
+        :type => "seeder",
+        :utm_mountable => true,
+        :effector_offset_x => 10,
+        :effector_offset_y => 20,
+        :effector_offset_z => 30,
         :flow_rate_ml_per_s => 0,
         :seeder_tip_z_offset => 100
       }
@@ -403,19 +466,178 @@ defmodule FarmbotOS.Lua.DataManipulationTest do
     lua_code = "return get_tool({name = \"tool\"})"
 
     expected = [
+      {"effector_offset_x", 10},
+      {"effector_offset_y", 20},
+      {"effector_offset_z", 30},
       {"flow_rate_ml_per_s", 0},
       {"id", 1},
       {"name", "tool"},
-      {"seeder_tip_z_offset", 100}
+      {"seeder_tip_z_offset", 100},
+      {"type", "seeder"},
+      {"utm_mountable", true}
     ]
 
     assert {:ok, [expected]} == lua(lua_code, lua_code)
+  end
+
+  test "get_tool() by type" do
+    expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
+      assert params == %{:type => "seeder"}
+
+      %{
+        :id => 1,
+        :name => "tool",
+        :type => "seeder",
+        :utm_mountable => true,
+        :effector_offset_x => 10,
+        :effector_offset_y => 20,
+        :effector_offset_z => 30,
+        :flow_rate_ml_per_s => 0,
+        :seeder_tip_z_offset => 100
+      }
+    end)
+
+    lua_code = "return get_tool({type = \"seeder\"})"
+
+    expected = [
+      {"effector_offset_x", 10},
+      {"effector_offset_y", 20},
+      {"effector_offset_z", 30},
+      {"flow_rate_ml_per_s", 0},
+      {"id", 1},
+      {"name", "tool"},
+      {"seeder_tip_z_offset", 100},
+      {"type", "seeder"},
+      {"utm_mountable", true}
+    ]
+
+    assert {:ok, [expected]} == lua(lua_code, lua_code)
+  end
+
+  test "get_tool() by id, name, and type" do
+    expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
+      assert params == %{:id => 1, :name => "tool", :type => "seeder"}
+
+      %{
+        :id => 1,
+        :name => "tool",
+        :type => "seeder",
+        :utm_mountable => true,
+        :effector_offset_x => 10,
+        :effector_offset_y => 20,
+        :effector_offset_z => 30,
+        :flow_rate_ml_per_s => 0,
+        :seeder_tip_z_offset => 100
+      }
+    end)
+
+    lua_code = "return get_tool({id = 1, name = \"tool\", type = \"seeder\"})"
+
+    expected = [
+      {"effector_offset_x", 10},
+      {"effector_offset_y", 20},
+      {"effector_offset_z", 30},
+      {"flow_rate_ml_per_s", 0},
+      {"id", 1},
+      {"name", "tool"},
+      {"seeder_tip_z_offset", 100},
+      {"type", "seeder"},
+      {"utm_mountable", true}
+    ]
+
+    assert {:ok, [expected]} == lua(lua_code, lua_code)
+  end
+
+  test "get_tool() by type not found" do
+    expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
+      assert params == %{:type => "missing"}
+      nil
+    end)
+
+    lua_code = "return get_tool({type = \"missing\"})"
+    assert {:ok, [nil]} == lua(lua_code, lua_code)
   end
 
   test "get_tool() not found" do
     expect(FarmbotOS.Asset, :get_tool, 1, fn _ -> nil end)
 
     lua_code = "return get_tool({id = 1})"
+    assert {:ok, [nil]} == lua(lua_code, lua_code)
+  end
+
+  for {filter, params} <- [
+        {"id = 1", %{id: 1}},
+        {"name = \"tool\"", %{name: "tool"}},
+        {"type = \"seeder\"", %{type: "seeder"}},
+        {"id = 1, name = \"tool\", type = \"seeder\"",
+         %{id: 1, name: "tool", type: "seeder"}}
+      ] do
+    test "get_slot_for_tool() by #{filter}" do
+      expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
+        assert params == unquote(Macro.escape(params))
+        %{id: 1}
+      end)
+
+      expect(FarmbotOS.Asset, :get_tool_slot, 1, fn tool_id ->
+        assert tool_id == 1
+
+        %FarmbotOS.Asset.Point{
+          id: 2,
+          tool_id: 1,
+          pointer_type: "ToolSlot",
+          pullout_direction: 3,
+          mount_stage: 0,
+          x: 10.0,
+          y: 20.0,
+          z: 30.0,
+          created_at: ~U[2023-01-01 00:00:00Z]
+        }
+      end)
+
+      lua_code = """
+      local slot = get_slot_for_tool({#{unquote(filter)}})
+      return slot.id, slot.tool_id, slot.pointer_type,
+        slot.pullout_direction, slot.mount_stage,
+        slot.x, slot.y, slot.z, slot.created_at, slot.local_id
+      """
+
+      assert {:ok,
+              [
+                2,
+                1,
+                "ToolSlot",
+                3,
+                0,
+                10.0,
+                20.0,
+                30.0,
+                "2023-01-01T00:00:00Z",
+                nil
+              ]} == lua(lua_code, lua_code)
+    end
+  end
+
+  test "get_slot_for_tool() tool not found" do
+    expect(FarmbotOS.Asset, :get_tool, 1, fn params ->
+      assert params == %{name: "missing"}
+      nil
+    end)
+
+    reject(FarmbotOS.Asset, :get_tool_slot, 1)
+    lua_code = "return get_slot_for_tool({name = \"missing\"})"
+    assert {:ok, [nil]} == lua(lua_code, lua_code)
+  end
+
+  test "get_slot_for_tool() slot not found" do
+    expect(FarmbotOS.Asset, :get_tool, 1, fn _ -> %{id: 1} end)
+
+    expect(FarmbotOS.Asset, :get_tool_slot, 1, fn tool_id ->
+      assert tool_id == 1
+
+      nil
+    end)
+
+    lua_code = "return get_slot_for_tool({id = 1})"
     assert {:ok, [nil]} == lua(lua_code, lua_code)
   end
 
@@ -639,6 +861,188 @@ defmodule FarmbotOS.Lua.DataManipulationTest do
              {"y", y} -> y == 40
              _ -> false
            end)
+  end
+
+  for {filter, expected_params} <- [
+        {"id = 1", %{id: 1}},
+        {"pin = 7", %{pin: 7}},
+        {"mode = 0", %{mode: 0}},
+        {"label = \"Water\"", %{label: "Water"}},
+        {"name = \"Water\"", %{label: "Water"}},
+        {"name = \"Water\", pin = 7", %{label: "Water", pin: 7}},
+        {"label = \"Water\", name = \"Ignored\"", %{label: "Water"}},
+        {"label = nil, name = \"Water\"", %{label: "Water"}},
+        {"type = \"water\"", %{type: "water"}},
+        {"id = 1, type = \"water\"", %{id: 1, type: "water"}}
+      ] do
+    test "get_peripheral() with #{filter}" do
+      expect(FarmbotOS.Asset, :get_peripheral, fn params ->
+        assert params == unquote(Macro.escape(expected_params))
+
+        %FarmbotOS.Asset.Peripheral{
+          id: 1,
+          pin: 7,
+          mode: 0,
+          label: "Water",
+          type: "water"
+        }
+      end)
+
+      lua_code = """
+      local peripheral = get_peripheral{#{unquote(filter)}}
+      assert(peripheral.id == 1)
+      assert(peripheral.pin == 7)
+      assert(peripheral.mode == 0)
+      assert(peripheral.label == "Water")
+      assert(peripheral.name == peripheral.label)
+      assert(peripheral.type == "water")
+      assert(peripheral.local_id == nil)
+      assert(peripheral.local_meta == nil)
+      return true
+      """
+
+      assert {:ok, [true]} = lua(lua_code, lua_code)
+    end
+  end
+
+  test "get_peripheral() logs and toasts an error and returns nil for multiple matches" do
+    expect(FarmbotOS.Asset, :get_peripheral, fn %{type: "water"} ->
+      raise Ecto.MultipleResultsError,
+        queryable: FarmbotOS.Asset.Peripheral,
+        count: 2
+    end)
+
+    lua_code = "return get_peripheral{type = \"water\"}"
+
+    expect(FarmbotOS.Logger, :error, fn 1, message, meta ->
+      assert message ==
+               "get_peripheral(): Multiple matches found. Use more specific filters."
+
+      assert meta == [channels: ["toast"]]
+    end)
+
+    assert {:ok, [nil]} = lua(lua_code, lua_code)
+  end
+
+  test "get_peripheral() logs and toasts an error and returns nil when not found" do
+    expect(FarmbotOS.Asset, :get_peripheral, fn %{type: "water"} -> nil end)
+
+    lua_code = "return get_peripheral{type = \"water\"}"
+
+    expect(FarmbotOS.Logger, :error, fn 1, message, meta ->
+      assert message == "get_peripheral(): No matching peripheral found."
+      assert meta == [channels: ["toast"]]
+    end)
+
+    assert {:ok, [nil]} = lua(lua_code, lua_code)
+  end
+
+  for {filter, expected_params} <- [
+        {"id = 1", %{id: 1}},
+        {"pin = 59", %{pin: 59}},
+        {"mode = 0", %{mode: 0}},
+        {"label = \"Tool verification\"", %{label: "Tool verification"}},
+        {"name = \"Tool verification\"", %{label: "Tool verification"}},
+        {"name = \"Tool verification\", pin = 7",
+         %{label: "Tool verification", pin: 7}},
+        {"label = \"Tool verification\", name = \"Ignored\"",
+         %{label: "Tool verification"}},
+        {"label = nil, name = \"Tool verification\"",
+         %{label: "Tool verification"}},
+        {"type = \"tool_verification\"", %{type: "tool_verification"}},
+        {"id = 1, type = \"tool_verification\"",
+         %{id: 1, type: "tool_verification"}}
+      ] do
+    test "get_sensor() with #{filter}" do
+      expect(FarmbotOS.Asset.Repo, :get_by, fn FarmbotOS.Asset.Sensor, params ->
+        assert params == unquote(Macro.escape(expected_params))
+
+        %FarmbotOS.Asset.Sensor{
+          id: 1,
+          pin: 59,
+          mode: 0,
+          label: "Tool verification",
+          type: "tool_verification"
+        }
+      end)
+
+      lua_code = """
+      local sensor = get_sensor{#{unquote(filter)}}
+      assert(sensor.id == 1)
+      assert(sensor.pin == 59)
+      assert(sensor.mode == 0)
+      assert(sensor.label == "Tool verification")
+      assert(sensor.name == sensor.label)
+      assert(sensor.type == "tool_verification")
+      assert(sensor.local_id == nil)
+      assert(sensor.local_meta == nil)
+      return true
+      """
+
+      assert {:ok, [true]} = lua(lua_code, lua_code)
+    end
+  end
+
+  test "get_sensor() logs and toasts an error and returns nil for multiple matches" do
+    expect(FarmbotOS.Asset.Repo, :get_by, fn FarmbotOS.Asset.Sensor,
+                                             %{type: "tool_verification"} ->
+      raise Ecto.MultipleResultsError,
+        queryable: FarmbotOS.Asset.Sensor,
+        count: 2
+    end)
+
+    lua_code = "return get_sensor{type = \"tool_verification\"}"
+
+    expect(FarmbotOS.Logger, :error, fn 1, message, meta ->
+      assert message ==
+               "get_sensor(): Multiple matches found. Use more specific filters."
+
+      assert meta == [channels: ["toast"]]
+    end)
+
+    assert {:ok, [nil]} = lua(lua_code, lua_code)
+  end
+
+  test "get_sensor() logs and toasts an error and returns nil when not found" do
+    expect(FarmbotOS.Asset.Repo, :get_by, fn FarmbotOS.Asset.Sensor,
+                                             %{type: "tool_verification"} ->
+      nil
+    end)
+
+    lua_code = "return get_sensor{type = \"tool_verification\"}"
+
+    expect(FarmbotOS.Logger, :error, fn 1, message, meta ->
+      assert message == "get_sensor(): No matching sensor found."
+      assert meta == [channels: ["toast"]]
+    end)
+
+    assert {:ok, [nil]} = lua(lua_code, lua_code)
+  end
+
+  test "resolve_tool_move() is available in the Lua runtime" do
+    get_tool = fn _, lua ->
+      {[[{"effector_offset_x", 1}]], lua}
+    end
+
+    get_slot_for_tool = fn _, lua ->
+      {[[{"mount_stage", 1}, {"mount_offset_x", 10}]], lua}
+    end
+
+    lua_code = """
+    local result = resolve_tool_move{id = 1, x = 100, offset = {x = 4}, speed = 50}
+    assert(result.x == 93)
+    assert(result.speed == 50)
+    assert(result.id == nil)
+    return true
+    """
+
+    extra_vm_args = [
+      [["get_tool"], get_tool],
+      [["get_slot_for_tool"], get_slot_for_tool]
+    ]
+
+    assert {:ok, [true]} =
+             FarmbotOS.Lua.perform_lua(lua_code, extra_vm_args, "")
   end
 
   test "get_generic_points()" do
@@ -1098,6 +1502,63 @@ defmodule FarmbotOS.Lua.DataManipulationTest do
     expect(FarmbotOS.Lua, :raw_eval, 1, fn _, _ -> {:ok, [:result]} end)
     result = DataManipulation.verify_tool([], :fake_lua)
     assert result == {[:result], :fake_lua}
+  end
+
+  test "get_raw_curve() returns curve data with string day keys" do
+    expect(FarmbotOS.Asset, :get_curve, 1, fn params ->
+      assert params == [id: 123]
+
+      %FarmbotOS.Asset.Curve{
+        id: 123,
+        name: "Water curve",
+        type: "water",
+        data: %{"1" => 100, "5" => 500}
+      }
+    end)
+
+    code = """
+    local curve = get_raw_curve{id = 123}
+    return curve.id, curve.name, curve.type, curve.data["1"],
+      curve.data["5"], curve.local_id, curve.monitor
+    """
+
+    assert {:ok, [123, "Water curve", "water", 100, 500, nil, nil]} ==
+             lua(code, code)
+  end
+
+  test "get_raw_curve() returns nil for an unknown curve" do
+    expect(FarmbotOS.Asset, :get_curve, 1, fn params ->
+      assert params == [id: 123]
+      nil
+    end)
+
+    code = "return get_raw_curve{id = 123}"
+    assert {:ok, [nil]} == lua(code, code)
+  end
+
+  test "get_raw_curve() does not fetch a curve without an id" do
+    reject(FarmbotOS.Asset, :get_curve, 1)
+    code = "return get_raw_curve{}"
+    assert {:ok, [nil]} == lua(code, code)
+  end
+
+  test "get_curve() interpolates locally stored curve data" do
+    expect(FarmbotOS.Asset, :get_curve, 1, fn params ->
+      assert params == [id: 123]
+
+      %FarmbotOS.Asset.Curve{
+        name: "Water curve",
+        type: "water",
+        data: %{"1" => 100, "5" => 500}
+      }
+    end)
+
+    code = """
+    local curve = get_curve(123)
+    return curve.name, curve.unit, curve.day(0), curve.day(3), curve.day(10)
+    """
+
+    assert {:ok, ["Water curve", "mL", 100, 300.0, 500]} == lua(code, code)
   end
 
   test "get_curve(args, lua)" do

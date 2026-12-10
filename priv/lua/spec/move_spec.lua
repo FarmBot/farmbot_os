@@ -83,3 +83,97 @@ describe("move()", function()
     })
   end)
 end)
+
+describe("move() offsets", function()
+  it("adds offsets without overwriting current coordinates", function()
+    local request
+    _G.cs_eval = function(value) request = value end
+
+    move({ offset = { x = 10, y = -20, z = 0 } })
+
+    assert.same({
+      axis_addition("x", 10),
+      axis_addition("y", -20),
+      axis_addition("z", 0),
+    }, request.body[1].body)
+  end)
+
+  it("applies offsets after absolute coordinates", function()
+    local request
+    _G.cs_eval = function(value) request = value end
+
+    move({ x = 0, offset = { x = -5 } })
+
+    assert.same({
+      axis_overwrite("x", 0),
+      axis_addition("x", -5),
+    }, request.body[1].body)
+  end)
+end)
+
+describe("move() variance", function()
+  local request
+
+  before_each(function()
+    request = nil
+    _G.cs_eval = function(value) request = value end
+  end)
+
+  it("adds random operands for each supplied axis, including zero", function()
+    move({ variance = { x = 10, y = 5, z = 0 } })
+
+    local expected = {}
+    for index, axis in ipairs({"x", "y", "z"}) do
+      expected[index] = {
+        kind = "axis_addition",
+        args = {
+          axis = axis,
+          axis_operand = { kind = "random", args = { variance = ({10, 5, 0})[index] } },
+        },
+      }
+    end
+    assert.same(expected, request.body[1].body)
+  end)
+
+  it("omits axes without variance", function()
+    move({ variance = { y = 5 } })
+
+    assert.same({{
+      kind = "axis_addition",
+      args = {
+        axis = "y",
+        axis_operand = { kind = "random", args = { variance = 5 } },
+      },
+    }}, request.body[1].body)
+  end)
+
+  it("applies variance after coordinates and offsets, before movement settings", function()
+    local input = {
+      x = 100, offset = { x = 5 }, variance = { x = 10 },
+      speed = 50, grouping = "xy,z", route = "high", safe_z = true,
+    }
+
+    move(input)
+
+    assert.same({
+      axis_overwrite("x", 100),
+      axis_addition("x", 5),
+      {
+        kind = "axis_addition",
+        args = {
+          axis = "x",
+          axis_operand = { kind = "random", args = { variance = 10 } },
+        },
+      },
+      speed_overwrite("x", 50),
+      speed_overwrite("y", 50),
+      speed_overwrite("z", 50),
+      axis_order(input),
+      { kind = "safe_z", args = {} },
+    }, request.body[1].body)
+    assert.same({
+      x = 100, offset = { x = 5 }, variance = { x = 10 },
+      speed = 50, grouping = "xy,z", route = "high", safe_z = true,
+    }, input)
+  end)
+end)

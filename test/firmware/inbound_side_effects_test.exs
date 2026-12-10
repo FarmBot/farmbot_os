@@ -159,11 +159,25 @@ defmodule FarmbotOS.Firmware.InboundSideEffectsTest do
   end
 
   test ":emergency_lock" do
+    expect(FarmbotOS.Firmware.UARTCoreSupport, :locked?, 2, fn -> false end)
+
     expect(FarmbotOS.BotState, :set_firmware_locked, 1, fn ->
       :ok
     end)
 
     simple_case([{:emergency_lock, %{}}])
+    verify!()
+  end
+
+  test "repeated emergency lock reports do not refresh the lock" do
+    expect(FarmbotOS.Firmware.UARTCoreSupport, :locked?, 3, fn -> true end)
+
+    stub(FarmbotOS.BotState, :set_firmware_locked, fn ->
+      flunk("Repeated firmware lock reports must preserve locked_at")
+    end)
+
+    simple_case([{:emergency_lock, %{}}, {:emergency_lock, %{}}])
+    verify!()
   end
 
   test ":param_value_report" do

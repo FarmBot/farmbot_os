@@ -11,7 +11,14 @@ defmodule FarmbotOS.Asset.PrivateTest do
   }
 
   @assets %{
-    Point => %Point{gantry_mounted: false, pullout_direction: 0},
+    Point => %Point{
+      gantry_mounted: false,
+      pullout_direction: 0,
+      mount_stage: 0,
+      mount_offset_x: 0.0,
+      mount_offset_y: 0.0,
+      mount_offset_z: 0.0
+    },
     FbosConfig => %FbosConfig{},
     FirmwareConfig => %FirmwareConfig{}
   }
@@ -66,6 +73,20 @@ defmodule FarmbotOS.Asset.PrivateTest do
       newer_count = Enum.count(Private.list_dirty(mod))
       assert newer_count == 0
     end)
+
+    reset_assets()
+  end
+
+  test "list_dirty only returns the records that are actually dirty" do
+    destroy_assets()
+    dirty = Repo.insert!(%Point{gantry_mounted: false, pullout_direction: 0})
+    _clean1 = Repo.insert!(%Point{gantry_mounted: false, pullout_direction: 0})
+    _clean2 = Repo.insert!(%Point{gantry_mounted: false, pullout_direction: 0})
+
+    Private.mark_dirty!(dirty)
+
+    results = Private.list_dirty(Point)
+    assert Enum.map(results, & &1.local_id) == [dirty.local_id]
 
     reset_assets()
   end
